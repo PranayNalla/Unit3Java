@@ -1,0 +1,343 @@
+package gui;
+
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.GridLayout;
+import java.sql.Connection; // NEW
+import java.sql.DriverManager; // NEW
+import java.sql.ResultSet; // NEW
+import java.sql.SQLException; // NEW
+import java.sql.Statement; // NEW
+import java.util.ArrayList; // NEW
+import java.util.List;
+import javax.swing.*;
+
+@SuppressWarnings("serial")
+public class LoginForm extends JFrame { // Ensure this extends JFrame
+
+    // GUI Components
+    private JTextField txtUser, txtServer, txtDatabase;
+    private JPasswordField txtPassword;
+    private JButton btnLogin, btnCustomerCount, btnGetCompanyNames, btnOrderCount,
+            btnGetOrderShipNames, btnEmployeeCount, btnGetEmployeeNames;
+    private JLabel lblStatus;
+    
+    // Database fields
+    private Connection connection; // MERGED
+    private String url; // MERGED
+
+    public LoginForm() {
+        setTitle("Java GUI");
+        setSize(400, 500);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setLayout(new BorderLayout());
+
+        // ---------------- Login Panel ----------------
+        JPanel loginPanel = new JPanel(new GridLayout(5, 2, 5, 5));
+        loginPanel.setBorder(BorderFactory.createTitledBorder("Database Login"));
+
+        loginPanel.add(new JLabel("User:"));
+        txtUser = new JTextField("User_HR");
+        loginPanel.add(txtUser);
+
+        loginPanel.add(new JLabel("Password:"));
+        txtPassword = new JPasswordField("pranay2025");
+        loginPanel.add(txtPassword);
+
+        loginPanel.add(new JLabel("Server:"));
+        txtServer = new JTextField("localhost:1433");
+        loginPanel.add(txtServer);
+
+        loginPanel.add(new JLabel("Database:"));
+        txtDatabase = new JTextField("Northwind");
+        loginPanel.add(txtDatabase);
+
+        btnLogin = new JButton("Login");
+        loginPanel.add(btnLogin);
+
+        // ---------------- Action Buttons Panel ----------------
+        JPanel actionPanel = new JPanel(new GridLayout(6, 1, 5, 5));
+        btnCustomerCount = new JButton("Customer Count");
+        btnGetCompanyNames = new JButton("Get Company Names");
+        btnOrderCount = new JButton("Order Count");
+        btnGetOrderShipNames = new JButton("Get Order Ship Names");
+        btnEmployeeCount = new JButton("Employee Count");
+        btnGetEmployeeNames = new JButton("Get Employee Names");
+
+        actionPanel.add(btnCustomerCount);
+        actionPanel.add(btnGetCompanyNames);
+        actionPanel.add(btnOrderCount);
+        actionPanel.add(btnGetOrderShipNames);
+        actionPanel.add(btnEmployeeCount);
+        actionPanel.add(btnGetEmployeeNames);
+
+        setButtonsEnabled(false);
+
+        // ---------------- Status Label ----------------
+        lblStatus = new JLabel("Status: Not Logged In", SwingConstants.CENTER);
+        lblStatus.setBorder(BorderFactory.createLineBorder(Color.BLACK));
+
+        // ---------------- Add Panels ----------------
+        add(loginPanel, BorderLayout.NORTH);
+        add(actionPanel, BorderLayout.CENTER);
+        add(lblStatus, BorderLayout.SOUTH);
+
+        // ---------------- Action Listeners ----------------
+        btnLogin.addActionListener(e -> login());
+        btnCustomerCount.addActionListener(e -> displayCustomerCount());
+        btnGetCompanyNames.addActionListener(e -> displayCompanyNames());
+        btnOrderCount.addActionListener(e -> displayOrderCount());
+        btnGetOrderShipNames.addActionListener(e -> displayOrderShipNames());
+        btnEmployeeCount.addActionListener(e -> displayEmployeeCount());
+        btnGetEmployeeNames.addActionListener(e -> displayEmployeeNames());
+    }
+
+    // ALL THE OTHER METHODS GO HERE...
+
+    // ... (All the methods from previous steps, including login(), setButtonsForRole(), and the data fetching methods)
+    
+    // ---------------- Methods ----------------
+    private void login() {
+        String user = txtUser.getText();
+        String password = new String(txtPassword.getPassword());
+        String server = txtServer.getText();
+        String database = txtDatabase.getText();
+        
+        // Initialize connection fields
+        this.url = "jdbc:sqlserver://" + server + ";" +
+                   "databaseName=" + database + ";" +
+                   "user=" + user + ";" +
+                   "password=" + password + ";" +
+                   "encrypt=false;";
+
+        if (connect()) { // Use the merged connect method
+            JOptionPane.showMessageDialog(this, "✅ Login successful!");
+            lblStatus.setText("Status: Logged in to " + database);
+            
+            // Determine User Role and Set Permissions
+            if (user.equalsIgnoreCase("User_HR")) {
+                setButtonsForRole("HR");
+                lblStatus.setText("Status: Logged in as HR.");
+            } else if (user.equalsIgnoreCase("User_CEO")) {
+                setButtonsForRole("CEO");
+                lblStatus.setText("Status: Logged in as CEO.");
+            } else if (user.equalsIgnoreCase("User_Sales")) {
+                setButtonsForRole("Sales");
+                lblStatus.setText("Status: Logged in as Sales.");
+            } else {
+                setButtonsEnabled(false);
+                lblStatus.setText("Status: Logged in. Role not recognized.");
+            }
+        } else {
+            JOptionPane.showMessageDialog(this, "❌ Login failed! Check your credentials and server details.", "Login Error", JOptionPane.ERROR_MESSAGE);
+            setButtonsEnabled(false);
+            lblStatus.setText("Status: Login failed.");
+        }
+    }
+
+    private void displayCustomerCount() {
+        try {
+            int count = getCustomerCount();
+            JOptionPane.showMessageDialog(this, "Customer Count: " + count);
+            lblStatus.setText("Status: Customer Count loaded.");
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Error fetching data: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void displayCompanyNames() {
+        try {
+            List<String> names = getCompanyNames();
+            showListInDialog(names, "Company Names");
+            lblStatus.setText("Status: Company Names loaded.");
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Error fetching data: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void displayOrderCount() {
+        try {
+            int count = getOrderCount();
+            JOptionPane.showMessageDialog(this, "Order Count: " + count);
+            lblStatus.setText("Status: Order Count loaded.");
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Error fetching data: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private void displayOrderShipNames() {
+        try {
+            List<String> shipNames = getOrderShipNames();
+            showListInDialog(shipNames, "Order Ship Names");
+            lblStatus.setText("Status: Order Ship Names loaded.");
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Error fetching data: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    
+    private void displayEmployeeCount() {
+        try {
+            int count = getEmployeeCount();
+            JOptionPane.showMessageDialog(this, "Employee Count: " + count);
+            lblStatus.setText("Status: Employee Count loaded.");
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Error fetching data: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void displayEmployeeNames() {
+        try {
+            List<String> names = getEmployeeNames();
+            showListInDialog(names, "Employee Names");
+            lblStatus.setText("Status: Employee Names loaded.");
+        } catch (SQLException ex) {
+            JOptionPane.showMessageDialog(this, "Error fetching data: " + ex.getMessage(), "Database Error", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void setButtonsForRole(String role) {
+        setButtonsEnabled(false);
+        switch (role) {
+            case "HR":
+                btnEmployeeCount.setEnabled(true);
+                btnGetEmployeeNames.setEnabled(true);
+                break;
+            case "CEO":
+                btnCustomerCount.setEnabled(true);
+                btnOrderCount.setEnabled(true);
+                btnEmployeeCount.setEnabled(true);
+                break;
+            case "Sales":
+                btnCustomerCount.setEnabled(true);
+                btnGetCompanyNames.setEnabled(true);
+                btnOrderCount.setEnabled(true);
+                btnGetOrderShipNames.setEnabled(true);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void setButtonsEnabled(boolean enabled) {
+        btnCustomerCount.setEnabled(enabled);
+        btnGetCompanyNames.setEnabled(enabled);
+        btnOrderCount.setEnabled(enabled);
+        btnGetOrderShipNames.setEnabled(enabled);
+        btnEmployeeCount.setEnabled(enabled);
+        btnGetEmployeeNames.setEnabled(enabled);
+    }
+    
+    private void showListInDialog(List<String> items, String title) {
+        JTextArea textArea = new JTextArea(String.join("\n", items));
+        textArea.setEditable(false);
+        JScrollPane scrollPane = new JScrollPane(textArea);
+        JOptionPane.showMessageDialog(this, scrollPane, title, JOptionPane.PLAIN_MESSAGE);
+    }
+    
+    // All the methods from DatabaseManager
+    public boolean connect() {
+        try {
+            Class.forName("com.microsoft.sqlserver.jdbc.SQLServerDriver");
+            connection = DriverManager.getConnection(url);
+            return true;
+        } catch (ClassNotFoundException | SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    public void disconnect() {
+        if (connection != null) {
+            try {
+                connection.close();
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+        }
+    }
+
+    public List<String> getEmployeeNames() throws SQLException {
+        List<String> names = new ArrayList<>();
+        String query = "SELECT FirstName, LastName FROM Employees ORDER BY FirstName";
+        try (Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery(query)) {
+            while (resultSet.next()) {
+                String fullName = resultSet.getString("FirstName") + " " + resultSet.getString("LastName");
+                names.add(fullName);
+            }
+        }
+        return names;
+    }
+
+    public int getEmployeeCount() throws SQLException {
+        String query = "SELECT COUNT(*) AS EmployeeCount FROM Employees";
+        try (Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery(query)) {
+            if (resultSet.next()) {
+                return resultSet.getInt("EmployeeCount");
+            }
+        }
+        return 0;
+    }
+
+    public List<String> getCompanyNames() throws SQLException {
+        List<String> names = new ArrayList<>();
+        String query = "SELECT CompanyName FROM Customers ORDER BY CompanyName";
+        try (Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery(query)) {
+            while (resultSet.next()) {
+                names.add(resultSet.getString("CompanyName"));
+            }
+        }
+        return names;
+    }
+
+    public List<String> getOrderShipNames() throws SQLException {
+        List<String> names = new ArrayList<>();
+        String query = "SELECT ShipName FROM Orders ORDER BY ShipName";
+        try (Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery(query)) {
+            while (resultSet.next()) {
+                names.add(resultSet.getString("ShipName"));
+            }
+        }
+        return names;
+    }
+    
+    public int getCustomerCount() throws SQLException {
+        String query = "SELECT COUNT(*) AS CustomerCount FROM Customers";
+        try (Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery(query)) {
+            if (resultSet.next()) {
+                return resultSet.getInt("CustomerCount");
+            }
+        }
+        return 0;
+    }
+
+    public int getOrderCount() throws SQLException {
+        String query = "SELECT COUNT(*) AS OrderCount FROM Orders";
+        try (Statement statement = connection.createStatement();
+             ResultSet resultSet = statement.executeQuery(query)) {
+            if (resultSet.next()) {
+                return resultSet.getInt("OrderCount");
+            }
+        }
+        return 0;
+    }
+    // Main method to run the application
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            LoginForm form = new LoginForm();
+            form.setVisible(true);
+
+            // Add a window listener to close the connection when the form is closed
+            form.addWindowListener(new java.awt.event.WindowAdapter() {
+                @Override
+                public void windowClosing(java.awt.event.WindowEvent windowEvent) {
+                    form.disconnect();
+                }
+            });
+        });
+    }
+}
